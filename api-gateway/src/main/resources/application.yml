@@ -1,0 +1,92 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: api-gateway
+
+  cloud:
+    gateway:
+      discovery:
+        locator:
+          enabled: true
+          lower-case-service-id: true
+      # ⚡Configuración de timeouts de red
+      httpclient:
+        connect-timeout: 5000       # Tiempo máximo para establecer conexión (5 segundos)
+        response-timeout: 10s       # Tiempo máximo para esperar respuesta (10 segundos)
+      # Configuración de rutas
+      routes:
+        - id: usuario-service
+          uri: lb://usuario-service
+          predicates:
+            - Path=/api/usuarios/**
+          filters:
+            - name: CircuitBreaker
+              args:
+                name: usuarioServiceCB
+                fallbackUri: forward:/fallback/usuario-service
+
+        - id: producto-service
+          uri: lb://producto-service
+          predicates:
+            - Path=/api/productos/**
+          filters:
+            - name: CircuitBreaker
+              args:
+                name: productoServiceCB
+                fallbackUri: forward:/fallback/producto-service
+
+        - id: orden-service
+          uri: lb://orden-service
+          predicates:
+            - Path=/api/ordenes/**
+          filters:
+            - name: CircuitBreaker
+              args:
+                name: ordenServiceCB
+                fallbackUri: forward:/fallback/orden-service
+
+# Configuración de Resilience4j para los circuit breakers
+resilience4j:
+  circuitbreaker:
+    configs:
+      default:
+        slidingWindowSize: 5
+        minimumNumberOfCalls: 2
+        permittedNumberOfCallsInHalfOpenState: 2
+        waitDurationInOpenState: 8s
+        failureRateThreshold: 60
+        slowCallRateThreshold: 80
+        slowCallDurationThreshold: 4s
+    instances:
+      usuarioServiceCB:
+        baseConfig: default
+      productoServiceCB:
+        baseConfig: default
+      ordenServiceCB:
+        baseConfig: default
+
+# Configuración de Eureka
+eureka:
+  client:
+    service-url:
+      defaultZone: http://discovery-server:8761/eureka # http://localhost:8761/eureka
+    register-with-eureka: true
+    fetch-registry: true
+  instance:
+    prefer-ip-address: true
+
+# Configuración de monitoreo y gestión
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,gateway
+
+# Logging detallado para depuración
+logging:
+  level:
+    org.springframework.cloud.gateway: DEBUG
+    reactor.netty: DEBUG
+    org.springframework.cloud.circuitbreaker: DEBUG

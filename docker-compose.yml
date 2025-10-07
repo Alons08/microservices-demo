@@ -1,0 +1,89 @@
+version: '3.9'
+
+services:
+  # --- DISCOVERY SERVER (EUREKA) ---
+  discovery-server:
+    build: ./discovery-server
+    container_name: discovery-server
+    hostname: discovery-server
+    ports:
+      - "8761:8761"
+    networks:
+      - microservices-net
+    environment:
+      - SPRING_PROFILES_ACTIVE=docker
+      - EUREKA_INSTANCE_HOSTNAME=discovery-server
+
+  # --- API GATEWAY ---
+  api-gateway:
+    build: ./api-gateway
+    container_name: api-gateway
+    hostname: api-gateway
+    ports:
+      - "8080:8080"
+    depends_on:
+      - discovery-server
+    networks:
+      - microservices-net
+    environment:
+      - SPRING_PROFILES_ACTIVE=docker
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://discovery-server:8761/eureka/
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  # --- USUARIO SERVICE ---
+  usuario-service:
+    build: ./usuario-service
+    container_name: usuario-service
+    hostname: usuario-service
+    ports:
+      - "8081:8081"
+    depends_on:
+      - discovery-server
+    networks:
+      - microservices-net
+    environment:
+      - SPRING_PROFILES_ACTIVE=docker
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://discovery-server:8761/eureka/
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  # --- PRODUCTO SERVICE ---
+  producto-service:
+    build: ./producto-service
+    container_name: producto-service
+    hostname: producto-service
+    ports:
+      - "8082:8082"
+    depends_on:
+      - discovery-server
+    networks:
+      - microservices-net
+    environment:
+      - SPRING_PROFILES_ACTIVE=docker
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://discovery-server:8761/eureka/
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  # --- ORDEN SERVICE ---
+  orden-service:
+    build: ./orden-service
+    container_name: orden-service
+    hostname: orden-service
+    ports:
+      - "8083:8083"
+    depends_on:
+      - discovery-server
+      - usuario-service
+      - producto-service
+    networks:
+      - microservices-net
+    environment:
+      - SPRING_PROFILES_ACTIVE=docker
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://discovery-server:8761/eureka/
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+networks:
+  microservices-net:
+    driver: bridge
